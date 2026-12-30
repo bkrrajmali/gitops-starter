@@ -1,4 +1,4 @@
 replicas: 2
 failRate: "0"
 image:
-  tag: set-by-ci
+  tag: "abc1234"

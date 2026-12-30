@@ -1,4 +1,4 @@
 replicas: 1
 failRate: "0"
 image:
-  tag: set-by-ci
+  tag: "785ca01"

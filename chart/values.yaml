@@ -1,0 +1,7 @@
+image:
+  repository: ghcr.io/bkrrajmali/demo-app
+  tag: set-by-ci
+replicas: 1
+failRate: "0"
+# Must match the Helm release name of kube-prometheus-stack.
+prometheusRelease: monitoring

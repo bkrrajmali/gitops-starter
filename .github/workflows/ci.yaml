@@ -1,0 +1,43 @@
+name: ci
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", ".github/workflows/ci.yaml"]
+permissions:
+  contents: write
+  packages: write
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/demo-app
+  TRIVY_IMAGE: aquasec/trivy:0.69.3
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Test
+        working-directory: app
+        run: |
+          pip install -r requirements.txt pytest
+          python -m pytest -q
+      - name: Build
+        run: |
+          echo "REF=${IMAGE,,}:${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          docker build -t "${IMAGE,,}:${GITHUB_SHA::7}" app
+      - name: Scan image and stop on critical issues
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" \
+            image --severity CRITICAL --ignore-unfixed --exit-code 1 "$REF"
+      - name: Push
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$REF"
+      - name: Update dev in Git so Argo CD deploys it
+        run: |
+          sed -i "s/^  tag: .*/  tag: \"${GITHUB_SHA::7}\"/" chart/values-dev.yaml
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git commit -am "Deploy ${GITHUB_SHA::7} to dev"
+          git pull --rebase
+          git push

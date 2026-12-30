@@ -1,0 +1,4 @@
+apiVersion: v2
+name: demo-app
+description: Demo service with SLO alerts
+version: 0.1.0

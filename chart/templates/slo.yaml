@@ -1,0 +1,37 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: demo-app
+  labels: {release: {{ .Values.prometheusRelease }}}
+spec:
+  selector:
+    matchLabels: {app: demo-app}
+  endpoints:
+    - {port: http, path: /metrics, interval: 15s}
+---
+# SLO: 99.9% of requests succeed over 30 days (error budget 0.1%).
+# A burn rate of 14.4 uses 2% of the monthly budget in one hour.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: demo-app-slo
+  labels: {release: {{ .Values.prometheusRelease }}}
+spec:
+  groups:
+    - name: demo-app-slo
+      rules:
+{{- range $w := list "5m" "1h" }}
+        - record: demo_app:error_ratio:rate{{ $w }}
+          expr: |
+            (sum(rate(app_requests_total{namespace="{{ $.Release.Namespace }}",status="500"}[{{ $w }}])) or vector(0))
+            / sum(rate(app_requests_total{namespace="{{ $.Release.Namespace }}"}[{{ $w }}]))
+          labels: {env: {{ $.Release.Namespace }}}
+{{- end }}
+        - alert: DemoAppErrorBudgetBurn
+          expr: |
+            demo_app:error_ratio:rate5m{env="{{ .Release.Namespace }}"} > (14.4 * 0.001)
+            and demo_app:error_ratio:rate1h{env="{{ .Release.Namespace }}"} > (14.4 * 0.001)
+          for: 2m
+          labels: {severity: page}
+          annotations:
+            summary: "demo-app in {{ .Release.Namespace }} is using its error budget too fast"

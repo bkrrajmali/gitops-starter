@@ -1,4 +1,4 @@
 replicas: 2
 failRate: "0"
 image:
-  tag: "abc1234"
+  tag: "647c60b"
